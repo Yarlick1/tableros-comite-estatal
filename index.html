@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tableros Comité Estatal</title>
+    <style>
+        /* ==========================================================================
+       1. VARIABLES Y PALETA INSTITUCIONAL (Armonizada con RNIEG y Capacitación)
+       ========================================================================== */
+        :root {
+            --bg-canvas: #F4F6F9;
+            --surface: #FFFFFF;
+            --slate-900: #0F172A;
+            --slate-800: #1E293B;
+            --slate-600: #475569;
+            --slate-400: #94A3B8;
+            --border-light: #E2E8F0;
+
+            /* Acentos extraídos de los tableros de Power BI */
+            --accent-rnieg: #0B7A8F;
+            /* Azul petróleo - Tablero RNIEG */
+            --accent-rnieg-soft: #E6F4F6;
+            --accent-cap: #0369A1;
+            /* Azul cobalto - Tablero Capacitación */
+            --accent-cap-soft: #E0F2FE;
+
+            /* Acento dinámico activo (cambia según el tablero seleccionado) */
+            --active-accent: var(--slate-800);
+
+            --header-height: 64px;
+            --footer-height: 36px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+            --transition-smooth: all 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Reset y base tipográfica */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--slate-900);
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* ==========================================================================
+       2. PANTALLA DE CARGA (LOADER)
+       ========================================================================== */
+        .loader-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background-color: var(--surface);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.25rem;
+            transition: opacity 0.55s ease, visibility 0.55s ease;
+        }
+
+        .loader-overlay.is-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .loader-spinner {
+            width: 44px;
+            height: 44px;
+            border: 3px solid var(--border-light);
+            border-top-color: var(--accent-rnieg);
+            border-right-color: var(--accent-cap);
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+        }
+
+        .loader-text {
+            text-align: center;
+        }
+
+        .loader-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--slate-800);
+            letter-spacing: -0.01em;
+        }
+
+        .loader-subtitle {
+            font-size: 0.8rem;
+            color: var(--slate-400);
+            margin-top: 0.25rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ==========================================================================
+       3. ENCABEZADO (HEADER) Y SELECTOR DE PESTAÑAS
+       ========================================================================== */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            height: var(--header-height);
+            background-color: var(--surface);
+            border-bottom: 1px solid var(--border-light);
+            padding: 0 1.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand-indicator {
+            width: 10px;
+            height: 24px;
+            border-radius: 4px;
+            background-color: var(--active-accent);
+            transition: background-color 0.3s ease;
+        }
+
+        .brand-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--slate-900);
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+        }
+
+        /* Navegación superior (oculta en pantalla inicial, visible al elegir tablero) */
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-4px);
+            transition: var(--transition-smooth);
+        }
+
+        .header-controls.is-visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .tab-group {
+            display: inline-flex;
+            background-color: var(--bg-canvas);
+            padding: 4px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-light);
+            gap: 4px;
+        }
+
+        .tab-btn {
+            appearance: none;
+            border: none;
+            background: transparent;
+            padding: 0.45rem 1rem;
+            border-radius: 7px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--slate-600);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            transition: var(--transition-smooth);
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--slate-900);
+            background-color: rgba(255, 255, 255, 0.65);
+        }
+
+        .tab-btn[aria-selected="true"] {
+            background-color: var(--surface);
+            color: var(--slate-900);
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+        }
+
+        .tab-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .tab-dot--rnieg {
+            background-color: var(--accent-rnieg);
+        }
+
+        .tab-dot--cap {
+            background-color: var(--accent-cap);
+        }
+
+        .btn-icon {
+            appearance: none;
+            border: 1px solid var(--border-light);
+            background-color: var(--surface);
+            color: var(--slate-600);
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+        }
+
+        .btn-icon:hover {
+            color: var(--slate-900);
+            border-color: var(--slate-400);
+            background-color: var(--bg-canvas);
+        }
+
+        /* ==========================================================================
+       4. ÁREA PRINCIPAL (SELECTOR INICIAL Y CONTENEDOR DE IFRAMES)
+       ========================================================================== */
+        .main-container {
+            position: relative;
+            min-height: calc(100vh - var(--header-height) - var(--footer-height));
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Vista A: Selector inicial de tableros --- */
+        .selector-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2.5rem 1.5rem;
+            max-width: 960px;
+            width: 100%;
+            margin: 0 auto;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .selector-screen.is-hidden {
+            display: none;
+        }
+
+        .selector-intro {
+            text-align: center;
+            margin-bottom: 2.25rem;
+        }
+
+        .selector-intro h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--slate-900);
+            letter-spacing: -0.02em;
+        }
+
+        .selector-intro p {
+            font-size: 0.925rem;
+            color: var(--slate-600);
+            margin-top: 0.45rem;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        .board-card {
+            appearance: none;
+            text-align: left;
+            background-color: var(--surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            padding: 1.75rem;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 1.25rem;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .board-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            transition: height 0.25s ease;
+        }
+
+        .board-card--rnieg::before {
+            background-color: var(--accent-rnieg);
+        }
+
+        .board-card--cap::before {
+            background-color: var(--accent-cap);
+        }
+
+        .board-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+            border-color: transparent;
+        }
+
+        .board-card-badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            margin-bottom: 0.75rem;
+        }
+
+        .board-card--rnieg .board-card-badge {
+            background-color: var(--accent-rnieg-soft);
+            color: var(--accent-rnieg);
+        }
+
+        .board-card--cap .board-card-badge {
+            background-color: var(--accent-cap-soft);
+            color: var(--accent-cap);
+        }
+
+        .board-card h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--slate-900);
+            margin-bottom: 0.45rem;
+        }
+
+        .board-card p {
+            font-size: 0.875rem;
+            line-height: 1.5;
+            color: var(--slate-600);
+        }
+
+        .board-card-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--slate-800);
+            margin-top: 0.5rem;
+        }
+
+        .board-card--rnieg:hover .board-card-action {
+            color: var(--accent-rnieg);
+        }
+
+        .board-card--cap:hover .board-card-action {
+            color: var(--accent-cap);
+        }
+
+        /* --- Vista B: Espacio óptimo de visualización de los Iframes --- */
+        /* --- Vista B: Espacio óptimo de visualización de los Iframes --- */
+        .viewer-workspace {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100vh - var(--header-height) - var(--footer-height));
+            padding: 0.85rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .viewer-workspace.is-active {
+            position: relative;
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .iframe-stage {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 540px;
+            background-color: var(--surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .board-panel {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .board-panel.is-current {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            z-index: 2;
+        }
+
+        /* Fuerza responsividad total al iframe que pegues dentro */
+        .board-panel iframe {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            border: 0 !important;
+        }
+
+        /* ==========================================================================
+       5. PIE DE PÁGINA (FOOTER MINIMALISTA)
+       ========================================================================== */
+        .app-footer {
+            height: var(--footer-height);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 1.5rem;
+            font-size: 0.75rem;
+            color: var(--slate-400);
+            letter-spacing: 0.02em;
+            user-select: none;
+        }
+
+        /* ==========================================================================
+       6. DISEÑO RESPONSIVO (TABLETS Y MÓVILES)
+       ========================================================================== */
+        @media (max-width: 768px) {
+            .app-header {
+                height: auto;
+                min-height: var(--header-height);
+                padding: 0.75rem 1rem;
+                flex-wrap: wrap;
+            }
+
+            .brand-title {
+                font-size: 1rem;
+            }
+
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .tab-group {
+                flex: 1;
+            }
+
+            .tab-btn {
+                flex: 1;
+                justify-content: center;
+                padding: 0.45rem 0.6rem;
+                font-size: 0.8rem;
+            }
+
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .viewer-workspace {
+                padding: 0.5rem;
+                height: calc(100vh - 108px - var(--footer-height));
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ========================================================================
+       PANTALLA DE CARGA INICIAL (LOADER)
+       ======================================================================== -->
+    <div id="appLoader" class="loader-overlay" role="status" aria-live="polite">
+        <div class="loader-spinner" aria-hidden="true"></div>
+        <div class="loader-text">
+            <div class="loader-title">Tableros Comité Estatal</div>
+            <div class="loader-subtitle">Preparando visualización de datos...</div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+       ENCABEZADO FIJO SUPERIOR (HEADER)
+       ======================================================================== -->
+    <header class="app-header">
+        <div class="brand">
+            <span id="brandIndicator" class="brand-indicator" aria-hidden="true"></span>
+            <h1 class="brand-title">Tableros Comité Estatal</h1>
+        </div>
+
+        <!-- Selector superior persistente para alternar sin recargar -->
+        <div id="headerControls" class="header-controls">
+            <nav class="tab-group" role="tablist" aria-label="Selector de tableros">
+                <button id="tab-rnieg" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-rnieg"
+                    data-board="rnieg">
+                    <span class="tab-dot tab-dot--rnieg"></span>
+                    Tablero RNIEG
+                </button>
+
+                <button id="tab-capacitacion" class="tab-btn" role="tab" aria-selected="false"
+                    aria-controls="panel-capacitacion" data-board="capacitacion">
+                    <span class="tab-dot tab-dot--cap"></span>
+                    Tablero de Capacitación
+                </button>
+            </nav>
+
+            <!-- Botón opcional para expandir el tablero activo a pantalla completa -->
+            <button id="btnFullscreen" class="btn-icon" type="button" title="Pantalla completa"
+                aria-label="Ver tablero en pantalla completa">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <polyline points="9 21 3 21 3 15"></polyline>
+                    <line x1="21" y1="3" x2="14" y2="10"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ========================================================================
+       ÁREA PRINCIPAL DE CONTENIDO
+       ======================================================================== -->
+    <main class="main-container">
+
+        <!-- 1. PANTALLA DE SELECCIÓN INICIAL (Tras terminar el Loader) -->
+        <section id="selectorScreen" class="selector-screen" aria-label="Selección de tablero">
+            <div class="selector-intro">
+                <h2>Seleccione el tablero que desea consultar</h2>
+                <p>Elija una vista ejecutiva para explorar los indicadores institucionales.</p>
+            </div>
+
+            <div class="cards-grid">
+                <!-- Tarjeta Opción 1: RNIEG -->
+                <button type="button" class="board-card board-card--rnieg" data-select-board="rnieg">
+                    <div>
+                        <span class="board-card-badge">2024 – 2025 · Estatal y Municipal</span>
+                        <h3>Tablero RNIEG</h3>
+                        <p>Panorama general de registros estadísticos y geográficos (REN y RNIG), comparativo anual,
+                            unidades UAFE/UGIG y distribución territorial.</p>
+                    </div>
+                    <span class="board-card-action">
+                        Abrir tablero
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </span>
+                </button>
+
+                <!-- Tarjeta Opción 2: Capacitación -->
+                <button type="button" class="board-card board-card--cap" data-select-board="capacitacion">
+                    <div>
+                        <span class="board-card-badge">2025 – 2026 · Corte Noviembre</span>
+                        <h3>Tablero de Capacitación</h3>
+                        <p>Seguimiento de estatus de participación, horas acreditadas, cursos por programa y
+                            cumplimiento institucional por subdirección.</p>
+                    </div>
+                    <span class="board-card-action">
+                        Abrir tablero
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. ESPACIO DE VISUALIZACIÓN DE LOS TABLEROS INCRUSTADOS -->
+        <section id="viewerWorkspace" class="viewer-workspace" aria-label="Visualizador de tableros">
+            <div id="iframeStage" class="iframe-stage">
+
+                <!-- Panel 1: Tablero RNIEG -->
+                <div id="panel-rnieg" class="board-panel" role="tabpanel" aria-labelledby="tab-rnieg">
+                    <iframe title="Tablero RNIEG 2024-2025"
+                        src="https://app.powerbi.com/view?r=eyJrIjoiYzAxY2NmOGYtNGU4ZS00NDkzLThiYTQtMmQzMWY3MjI0MjdkIiwidCI6ImNhOGYwOWY1LTMzNWUtNGZjNS04MDQxLWY1YjQ3MmEwMmVlZiIsImMiOjR9"
+                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                        allowFullScreen="true">
+                    </iframe>
+                </div>
+
+                <!-- Panel 2: Tablero de Capacitación -->
+                <div id="panel-capacitacion" class="board-panel" role="tabpanel" aria-labelledby="tab-capacitacion">
+                    <iframe title="Tablero Capacitación 2025-2026"
+                        src="https://app.powerbi.com/view?r=eyJrIjoiMjJiNGFkMGQtMDJkZC00ZjM1LWE2YjEtZDQ3ZGMxMTA5MWJjIiwidCI6ImNhOGYwOWY1LTMzNWUtNGZjNS04MDQxLWY1YjQ3MmEwMmVlZiIsImMiOjR9"
+                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                        allowFullScreen="true">
+                    </iframe>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================================
+       PIE DE PÁGINA (FOOTER)
+       ======================================================================== -->
+    <footer class="app-footer">Comité Estatal</footer>
+
+    <!-- ========================================================================
+       LÓGICA INTERACTIVA EN VANILLA JAVASCRIPT
+       ======================================================================== -->
+    <script>
+        (function () {
+            "use strict";
+
+            // Referencias al DOM
+            const loader = document.getElementById("appLoader");
+            const loaderSubtitle = loader.querySelector(".loader-subtitle");
+            const selectorScreen = document.getElementById("selectorScreen");
+            const viewerWorkspace = document.getElementById("viewerWorkspace");
+            const headerControls = document.getElementById("headerControls");
+            const brandIndicator = document.getElementById("brandIndicator");
+            const iframeStage = document.getElementById("iframeStage");
+            const btnFullscreen = document.getElementById("btnFullscreen");
+
+            const selectorCards = document.querySelectorAll("[data-select-board]");
+            const tabButtons = document.querySelectorAll(".tab-btn");
+            const boardPanels = {
+                rnieg: document.getElementById("panel-rnieg"),
+                capacitacion: document.getElementById("panel-capacitacion")
+            };
+
+            const accentColors = {
+                rnieg: "var(--accent-rnieg)",
+                capacitacion: "var(--accent-cap)"
+            };
+
+            const loadingMessages = {
+                rnieg: "Cargando Tablero RNIEG...",
+                capacitacion: "Cargando Tablero de Capacitación..."
+            };
+
+            // Controla que el loader de selección se muestre solo la primera vez
+            let isFirstSelection = true;
+            const loadedIframes = new WeakSet();
+
+            // 1. GESTIÓN DE PANTALLA DE CARGA INICIAL
+            function hideLoader() {
+                if (!loader.classList.contains("is-hidden")) {
+                    loader.classList.add("is-hidden");
+                }
+            }
+
+            const iframes = document.querySelectorAll(".board-panel iframe");
+            let loadedCount = 0;
+            const minDisplayTime = new Promise((resolve) => setTimeout(resolve, 900));
+            const maxFallbackTime = new Promise((resolve) => setTimeout(resolve, 3500));
+
+            const iframesReady = new Promise((resolve) => {
+                if (iframes.length === 0) {
+                    resolve();
+                    return;
+                }
+                iframes.forEach((frame) => {
+                    frame.addEventListener("load", () => {
+                        loadedIframes.add(frame);
+                        loadedCount += 1;
+                        if (loadedCount >= iframes.length) resolve();
+                    }, { once: true });
+                });
+            });
+
+            Promise.race([
+                Promise.all([minDisplayTime, iframesReady]),
+                maxFallbackTime
+            ]).then(hideLoader);
+
+            // 2. APLICAR EL CAMBIO DE VISTA Y PESTAÑAS
+            function applyBoardView(boardKey) {
+                selectorScreen.classList.add("is-hidden");
+                viewerWorkspace.classList.add("is-active");
+                headerControls.classList.add("is-visible");
+
+                brandIndicator.style.backgroundColor = accentColors[boardKey];
+
+                tabButtons.forEach((btn) => {
+                    const isSelected = btn.dataset.board === boardKey;
+                    btn.setAttribute("aria-selected", String(isSelected));
+                });
+
+                Object.keys(boardPanels).forEach((key) => {
+                    boardPanels[key].classList.toggle("is-current", key === boardKey);
+                });
+            }
+
+            // 3. ACTIVAR TABLERO (Con transición de carga solo en la primera elección)
+            function activateBoard(boardKey) {
+                if (!boardPanels[boardKey]) return;
+
+                if (isFirstSelection) {
+                    isFirstSelection = false;
+
+                    if (loaderSubtitle) {
+                        loaderSubtitle.textContent = loadingMessages[boardKey] || "Cargando tablero...";
+                    }
+                    loader.classList.remove("is-hidden");
+
+                    // Cambia el DOM mientras el loader cubre la pantalla
+                    setTimeout(() => {
+                        applyBoardView(boardKey);
+                    }, 220);
+
+                    // Espera una transición suave (y verifica si ese iframe específico ya terminó de cargar)
+                    const targetIframe = boardPanels[boardKey].querySelector("iframe");
+                    const transitionDelay = new Promise((resolve) => setTimeout(resolve, 850));
+                    const maxSelectionFallback = new Promise((resolve) => setTimeout(resolve, 2500));
+                    const targetReady = new Promise((resolve) => {
+                        if (!targetIframe || loadedIframes.has(targetIframe)) {
+                            resolve();
+                        } else {
+                            targetIframe.addEventListener("load", resolve, { once: true });
+                        }
+                    });
+
+                    Promise.race([
+                        Promise.all([transitionDelay, targetReady]),
+                        maxSelectionFallback
+                    ]).then(hideLoader);
+
+                    return;
+                }
+
+                // Cambios posteriores entre pestañas: directos y sin loader
+                applyBoardView(boardKey);
+            }
+
+            // Eventos en tarjetas de selección inicial
+            selectorCards.forEach((card) => {
+                card.addEventListener("click", () => {
+                    activateBoard(card.dataset.selectBoard);
+                });
+            });
+
+            // Eventos en pestañas del encabezado
+            tabButtons.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    activateBoard(btn.dataset.board);
+                });
+            });
+
+            // 4. MODO PANTALLA COMPLETA
+            btnFullscreen.addEventListener("click", () => {
+                if (!document.fullscreenElement) {
+                    iframeStage.requestFullscreen().catch(() => { });
+                } else {
+                    document.exitFullscreen().catch(() => { });
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>
